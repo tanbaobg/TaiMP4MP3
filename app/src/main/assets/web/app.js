@@ -1446,12 +1446,6 @@ document.addEventListener('DOMContentLoaded', () => {
       btnConfirmDownload.disabled = false;
     }
   }
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => a.remove(), 120);
-  });
 
   // --- Preview Player Modal (Secondary) ---
   btnPreviewMedia.addEventListener('click', () => {
