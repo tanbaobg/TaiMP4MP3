@@ -2049,10 +2049,114 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchGoogleUserInfo(gDriveToken).then(() => updateGoogleDriveUI());
   }
 
+  // ==================== AUTO-UPDATE SYSTEM ====================
+  const APP_CURRENT_VERSION = '4.0.0';
+  const APP_CURRENT_VERSION_CODE = 4;
+
+  function showUpdateBanner(newVersion, releaseNotes) {
+    const banner = document.getElementById('update-banner');
+    if (!banner) return;
+    const noteEl = document.getElementById('update-notes');
+    const verEl = document.getElementById('update-version');
+    if (verEl) verEl.textContent = newVersion;
+    if (noteEl) noteEl.textContent = releaseNotes || '';
+    banner.classList.remove('hidden');
+    banner.classList.add('flex');
+  }
+
+  function hideUpdateBanner() {
+    const banner = document.getElementById('update-banner');
+    if (banner) {
+      banner.classList.add('hidden');
+      banner.classList.remove('flex');
+    }
+  }
+
+  // Check version.json for new version
+  async function checkForUpdate() {
+    try {
+      const resp = await fetch('/version.json?t=' + Date.now());
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const savedVersion = localStorage.getItem('TAIMP4MP3_APP_VERSION') || APP_CURRENT_VERSION;
+      if (data.version && data.version !== savedVersion) {
+        console.log('[AutoUpdate] New version available:', data.version, '(current:', savedVersion + ')');
+        showUpdateBanner(data.version, data.releaseNotes);
+        return data;
+      } else {
+        console.log('[AutoUpdate] App is up to date:', savedVersion);
+        localStorage.setItem('TAIMP4MP3_APP_VERSION', APP_CURRENT_VERSION);
+      }
+    } catch (e) {
+      console.warn('[AutoUpdate] Version check failed:', e);
+    }
+    return null;
+  }
+
+  // Android APK update check
+  function checkAndroidAppUpdate(versionData) {
+    if (!versionData) return;
+    // Detect Android WebView
+    const isAndroidWebView = /wv.*Android/i.test(navigator.userAgent) || window.AndroidBridge;
+    if (!isAndroidWebView) return;
+    if (versionData.versionCode > APP_CURRENT_VERSION_CODE && versionData.apkUrl) {
+      if (confirm('Có bản cập nhật mới v' + versionData.version + '!\n' + (versionData.releaseNotes || '') + '\n\nTải về ngay?')) {
+        window.open(versionData.apkUrl, '_blank');
+      }
+    }
+  }
+
+  // Service Worker registration with auto-update
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('/sw.js').catch((err) => {
-      console.warn('Service worker registration:', err);
+    navigator.serviceWorker.register('/sw.js').then((registration) => {
+      console.log('[SW] Registered successfully');
+
+      // Listen for new service worker
+      registration.addEventListener('updatefound', () => {
+        const newWorker = registration.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            console.log('[SW] New version installed, activating...');
+            newWorker.postMessage({ type: 'SKIP_WAITING' });
+          }
+        });
+      });
+
+      // Check for SW updates periodically (every 30 min)
+      setInterval(() => { registration.update(); }, 30 * 60 * 1000);
+    }).catch((err) => {
+      console.warn('[SW] Registration failed:', err);
     });
+
+    // Reload page when new SW takes control
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      console.log('[SW] New controller active, reloading...');
+      window.location.reload();
+    });
+  }
+
+  // Run update check on startup
+  checkForUpdate().then((versionData) => {
+    if (versionData) {
+      checkAndroidAppUpdate(versionData);
+    }
+  });
+
+  // Update banner button handlers
+  const btnUpdateNow = document.getElementById('btn-update-now');
+  if (btnUpdateNow) {
+    btnUpdateNow.addEventListener('click', () => {
+      localStorage.setItem('TAIMP4MP3_APP_VERSION', document.getElementById('update-version')?.textContent || APP_CURRENT_VERSION);
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
+      }
+      window.location.reload();
+    });
+  }
+  const btnUpdateDismiss = document.getElementById('btn-update-dismiss');
+  if (btnUpdateDismiss) {
+    btnUpdateDismiss.addEventListener('click', hideUpdateBanner);
   }
 
   // Auto-fill from URL Query Parameter

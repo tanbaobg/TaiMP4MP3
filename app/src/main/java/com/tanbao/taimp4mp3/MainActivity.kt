@@ -2,6 +2,7 @@ package com.tanbao.taimp4mp3
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
@@ -16,8 +17,15 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.regex.Pattern
@@ -61,6 +69,9 @@ class MainActivity : AppCompatActivity() {
         setupBackNavigation()
 
         handleIntent(intent)
+
+        // Auto-update check on startup
+        checkForAppUpdate()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -234,6 +245,59 @@ class MainActivity : AppCompatActivity() {
             webView.loadUrl("$baseAssetUrl?url=$encoded")
         } else {
             webView.loadUrl(baseAssetUrl)
+        }
+    }
+
+    private fun checkForAppUpdate() {
+        lifecycleScope.launch {
+            try {
+                val versionData = withContext(Dispatchers.IO) {
+                    val url = URL("https://taimp4mp3.vercel.app/version.json?t=${System.currentTimeMillis()}")
+                    val connection = url.openConnection() as HttpURLConnection
+                    connection.connectTimeout = 5000
+                    connection.readTimeout = 5000
+                    connection.requestMethod = "GET"
+                    try {
+                        val responseCode = connection.responseCode
+                        if (responseCode == 200) {
+                            val body = connection.inputStream.bufferedReader().readText()
+                            JSONObject(body)
+                        } else null
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+
+                if (versionData != null) {
+                    val remoteVersionCode = versionData.optInt("versionCode", 0)
+                    val remoteVersion = versionData.optString("version", "")
+                    val releaseNotes = versionData.optString("releaseNotes", "")
+                    val apkUrl = versionData.optString("apkUrl", "")
+                    val currentVersionCode = packageManager.getPackageInfo(packageName, 0).let {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            it.longVersionCode.toInt()
+                        } else {
+                            @Suppress("DEPRECATION")
+                            it.versionCode
+                        }
+                    }
+
+                    if (remoteVersionCode > currentVersionCode && apkUrl.isNotBlank()) {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("🔄 Có bản cập nhật mới!")
+                            .setMessage("Phiên bản $remoteVersion đã sẵn sàng.\n\n$releaseNotes")
+                            .setPositiveButton("Tải về") { _, _ ->
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))
+                                startActivity(intent)
+                            }
+                            .setNegativeButton("Để sau", null)
+                            .setCancelable(true)
+                            .show()
+                    }
+                }
+            } catch (e: Exception) {
+                // Silently ignore update check errors
+            }
         }
     }
 }

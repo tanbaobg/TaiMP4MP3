@@ -1184,7 +1184,20 @@
     </div>
   </footer>
 
+  <!-- Update Banner -->
+  <div id="update-banner" class="hidden fixed top-0 left-0 right-0 z-[9999] bg-gradient-to-r from-blue-600 to-purple-600 text-white px-4 py-3 items-center justify-center gap-3 shadow-lg" style="font-size:14px;">
+    <div class="flex items-center gap-2 flex-wrap justify-center">
+      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Phiên bản mới <strong id="update-version"></strong> đã sẵn sàng!</span>
+      <span id="update-notes" class="text-xs opacity-80 hidden sm:inline"></span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="btn-update-now" class="bg-white text-blue-600 font-bold px-4 py-1.5 rounded-lg hover:bg-blue-50 transition-colors text-sm">Cập nhật ngay</button>
+      <button id="btn-update-dismiss" class="text-white/80 hover:text-white px-2 py-1 text-lg">&times;</button>
+    </div>
+  </div>
+
   <!-- App Logic -->
-  <script src="/app.js?v=3.9"></script>
+  <script src="/app.js?v=4.0"></script>
 </body>
 </html>

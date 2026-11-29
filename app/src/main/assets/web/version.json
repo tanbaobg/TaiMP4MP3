@@ -1,0 +1,8 @@
+{
+  "version": "4.0.0",
+  "versionCode": 4,
+  "updatedAt": "2026-11-29T15:55:00Z",
+  "appName": "TaiMP4MP3",
+  "apkUrl": "https://taimp4mp3.vercel.app/taimp4mp3-latest.apk",
+  "releaseNotes": "Tự động cập nhật phần mềm khi khởi động, đăng nhập Google Drive và phân cấp 5 cấp Lớp\\Môn\\Chủ đề\\Vấn đề\\Chuyên đề."
+}
