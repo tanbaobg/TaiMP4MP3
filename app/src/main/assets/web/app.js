@@ -102,7 +102,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const btnPwaInstall = document.getElementById('btn-pwa-install');
 
-  // Modal Sửa Tên Trước Khi Tải Về
+  // Modal Sửa Tên Trước Khi Tải Về & Google Drive
   const modalRename = document.getElementById('modal-rename-download');
   const btnCloseRename = document.getElementById('btn-close-rename-modal');
   const btnCancelRename = document.getElementById('btn-cancel-rename');
@@ -114,6 +114,32 @@ document.addEventListener('DOMContentLoaded', () => {
   const renameBadgeExt = document.getElementById('rename-badge-ext');
   const renameBadgeSize = document.getElementById('rename-badge-size');
   let currentPendingDownload = null;
+
+  // Google Drive DOM Elements
+  const btnHeaderGdrive = document.getElementById('btn-header-gdrive');
+  const headerGdriveLabel = document.getElementById('header-gdrive-label');
+  const gdriveBadgeStatus = document.getElementById('gdrive-badge-status');
+  const gdriveUserCard = document.getElementById('gdrive-user-card');
+  const gdriveUserAvatar = document.getElementById('gdrive-user-avatar');
+  const gdriveUserName = document.getElementById('gdrive-user-name');
+  const gdriveUserEmail = document.getElementById('gdrive-user-email');
+  const btnGdriveLogout = document.getElementById('btn-gdrive-logout');
+  const gdriveAuthForm = document.getElementById('gdrive-auth-form');
+  const inputGdriveClientId = document.getElementById('input-gdrive-client-id');
+  const btnGdriveLogin = document.getElementById('btn-gdrive-login');
+
+  const btnToggleUnaccentTitle = document.getElementById('btn-toggle-unaccent-title');
+  const labelToggleTitleMode = document.getElementById('label-toggle-title-mode');
+  const inputGdrivePath = document.getElementById('input-gdrive-path');
+  const gdriveUploadStatusCard = document.getElementById('gdrive-upload-status-card');
+  const gdriveProgressSpinner = document.getElementById('gdrive-progress-spinner');
+  const gdriveSuccessIcon = document.getElementById('gdrive-success-icon');
+  const gdriveProgressText = document.getElementById('gdrive-progress-text');
+  const gdriveProgressPercent = document.getElementById('gdrive-progress-percent');
+  const gdriveProgressBar = document.getElementById('gdrive-progress-bar');
+  const gdriveResultLinkContainer = document.getElementById('gdrive-result-link-container');
+  const linkOpenGdriveFile = document.getElementById('link-open-gdrive-file');
+  const btnSaveToGdrive = document.getElementById('btn-save-to-gdrive');
 
   // --- Platform Detection Utility ---
   function detectPlatform(url) {
@@ -790,7 +816,385 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- Hộp Thoại Sửa Tên & Tải Xuống (Rename Download Modal) ---
+  // --- VIETNAMESE ACCENT REMOVAL & FILE/FOLDER SUGGESTION UTILS ---
+  function removeVietnameseAccents(str) {
+    if (!str) return '';
+    return str
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .replace(/[^a-zA-Z0-9\s]/g, ' ')
+      .trim();
+  }
+
+  // Gợi ý tên file: Tiếng Việt không dấu không cách
+  function generateNoSpaceNoAccentTitle(rawTitle) {
+    if (!rawTitle) return 'Video';
+    let clean = rawTitle.replace(/#\S+/g, ' ').replace(/https?:\/\/\S+/g, ' ');
+    let noAccents = removeVietnameseAccents(clean);
+    let words = noAccents.split(/\s+/).filter(w => w.length > 0);
+    if (words.length === 0) return 'Video';
+    let pascal = words.map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('');
+    return pascal.substring(0, 80) || 'Video';
+  }
+
+  // Đề xuất cấp độ lưu vào thư mục dạng: {Lop n}\{ChuDe}\{VanDe}\ChuyenDe
+  function generateSuggestedHierarchy(rawTitle) {
+    if (!rawTitle) {
+      return { lop: 'LopChung', chuDe: 'KienThuc', vanDe: 'TongQuan', chuyenDe: 'ChuyenDe1', fullPath: 'LopChung\\KienThuc\\TongQuan\\ChuyenDe1' };
+    }
+    
+    const tClean = removeVietnameseAccents(rawTitle.toLowerCase());
+
+    // 1. {Lop n}
+    let lop = 'LopChung';
+    const mLop = tClean.match(/\b(?:lop|khoi|grade)\s*(\d{1,2})\b/) || tClean.match(/\b(1[0-2]|[1-9])\b/);
+    if (tClean.includes('lop 12') || tClean.includes('lop12') || tClean.includes('thpt') || tClean.includes('thi tot nghiep') || tClean.includes('dai hoc quoc gia')) {
+      lop = 'Lop12';
+    } else if (tClean.includes('lop 11') || tClean.includes('lop11')) {
+      lop = 'Lop11';
+    } else if (tClean.includes('lop 10') || tClean.includes('lop10') || tClean.includes('vao 10')) {
+      lop = 'Lop10';
+    } else if (tClean.includes('lop 9') || tClean.includes('lop9') || tClean.includes('thcs')) {
+      lop = 'Lop9';
+    } else if (mLop) {
+      const num = mLop[1] || mLop[0];
+      lop = `Lop${num}`;
+    } else if (tClean.includes('dai hoc') || tClean.includes('sinh vien')) {
+      lop = 'DaiHoc';
+    }
+
+    // 2. {ChuDe}
+    let chuDe = 'KienThuc';
+    const subjects = [
+      { name: 'Toan', kws: ['toan', 'hinh hoc', 'giai tich', 'dai so', 'xac suat', 'dao ham', 'tich phan', 'luong giac', 'toanhoc'] },
+      { name: 'TiengAnh', kws: ['tieng anh', 'english', 'ielts', 'toeic', 'grammar', 'vocabulary', 'speaking', 'tuhoctienganh', 'hoctienganh', 'tienganhgiaotiep'] },
+      { name: 'VatLy', kws: ['vat ly', 'vat li', 'co hoc', 'quang hoc', 'dien xoay chieu', 'nhiet hoc', 'song co'] },
+      { name: 'HoaHoc', kws: ['hoa hoc', 'hoa vo co', 'hoa huu co', 'este', 'axit', 'kim loai'] },
+      { name: 'SinhHoc', kws: ['sinh hoc', 'di truyen', 'te bao', 'adn', 'sinh thai'] },
+      { name: 'TinHoc', kws: ['tin hoc', 'lap trinh', 'python', 'javascript', 'excel', 'word', 'cntt', 'code', 'vlookup'] },
+      { name: 'NguVan', kws: ['ngu van', 'van hoc', 'tap lam van', 'nghi luan', 'tac pham'] },
+      { name: 'LichSu', kws: ['lich su', 'su viet nam', 'the chien'] },
+      { name: 'DiaLy', kws: ['dia ly', 'dia li', 'khi hau', 'dia hinh'] },
+      { name: 'KyNang', kws: ['ky nang', 'tu duy', 'phat trien', 'thu thuat', 'meo vat', 'tu hoc'] },
+      { name: 'KhoaHoc', kws: ['khoa hoc', 'kham pha', 'vu tru', 'the gioi'] },
+      { name: 'AmNhac', kws: ['am nhac', 'guitar', 'piano', 'cover', 'ca khuc', 'hat'] },
+      { name: 'GiaiTri', kws: ['hai huoc', 'vlog', 'phim', 'xuhuong', 'trend', 'tiktok'] }
+    ];
+    for (const sub of subjects) {
+      if (sub.kws.some(kw => tClean.includes(kw))) {
+        chuDe = sub.name;
+        break;
+      }
+    }
+
+    // 3. {VanDe}
+    let vanDe = 'TongQuan';
+    const issues = [
+      { name: 'TuVung', kws: ['tu vung', 'vocabulary', 'word', 'topic', 'doc hieu'] },
+      { name: 'NguPhap', kws: ['ngu phap', 'grammar', 'cau truc', 'thi hien tai', 'thi qua khu'] },
+      { name: 'GiaoTiep', kws: ['giao tiep', 'speaking', 'listening', 'phat am', 'hoi thoai', 'tienganhgiaotiep'] },
+      { name: 'LyThuyet', kws: ['ly thuyet', 'kien thuc', 'dinh ly', 'khai niem', 'cong thuc'] },
+      { name: 'BaiTap', kws: ['bai tap', 'giai de', 'chua de', 'luyen thi', 'vi du'] },
+      { name: 'OnThi', kws: ['on thi', 'on tap', 'tong on', 'cap toc', 'thpt quoc gia'] },
+      { name: 'MeoVat', kws: ['meo', 'tips', 'thu thuat', 'tinh nhanh', 'cach lam', 'huong dan'] }
+    ];
+    for (const iss of issues) {
+      if (iss.kws.some(kw => tClean.includes(kw))) {
+        vanDe = iss.name;
+        break;
+      }
+    }
+
+    // 4. ChuyenDe
+    let chuyenDe = 'ChuyenDe1';
+    const mPart = tClean.match(/\b(?:part|bai|phan|chuong|tap|so)\s*(\d+)\b/);
+    if (mPart) {
+      chuyenDe = `Part${mPart[1]}`;
+    } else {
+      const words = tClean.split(/\s+/).filter(w => w.length > 3 && !['xuhuong', 'tiktok', 'video', 'nhung', 'cua', 'trong', 'theo'].includes(w));
+      if (words.length > 0) {
+        chuyenDe = words[0].charAt(0).toUpperCase() + words[0].slice(1);
+      }
+    }
+
+    const fullPath = `${lop}\\${chuDe}\\${vanDe}\\${chuyenDe}`;
+    return { lop, chuDe, vanDe, chuyenDe, fullPath };
+  }
+
+  // --- GOOGLE DRIVE INTEGRATION MODULE ---
+  const GDRIVE_ROOT_FOLDER_NAME = 'App';
+  const GDRIVE_SUB_FOLDER_NAME = 'TaiFile';
+  const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email';
+
+  let gDriveToken = localStorage.getItem('TAIMP4MP3_GDRIVE_TOKEN') || null;
+  let gDriveTokenExpiresAt = parseInt(localStorage.getItem('TAIMP4MP3_GDRIVE_EXPIRES') || '0', 10);
+  let gDriveUser = null;
+  try {
+    gDriveUser = JSON.parse(localStorage.getItem('TAIMP4MP3_GDRIVE_USER') || 'null');
+  } catch {
+    gDriveUser = null;
+  }
+  let gDriveClientId = localStorage.getItem('TAIMP4MP3_GDRIVE_CLIENT_ID') || '';
+  let googleTokenClient = null;
+
+  function updateGoogleDriveUI() {
+    const isAuthed = !!gDriveToken && Date.now() < gDriveTokenExpiresAt;
+
+    if (isAuthed && gDriveUser) {
+      if (headerGdriveLabel) headerGdriveLabel.textContent = gDriveUser.name || 'Drive (Đã kết nối)';
+      if (btnHeaderGdrive) {
+        btnHeaderGdrive.classList.add('bg-emerald-600/30', 'border-emerald-500/60');
+        btnHeaderGdrive.classList.remove('bg-slate-800/90');
+      }
+      if (gdriveBadgeStatus) {
+        gdriveBadgeStatus.textContent = 'Đã kết nối';
+        gdriveBadgeStatus.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+      }
+      if (gdriveUserCard) {
+        gdriveUserCard.classList.remove('hidden');
+        if (gdriveUserAvatar) gdriveUserAvatar.src = gDriveUser.picture || 'https://www.gravatar.com/avatar/?d=mp';
+        if (gdriveUserName) gdriveUserName.textContent = gDriveUser.name || 'Tài khoản Google';
+        if (gdriveUserEmail) gdriveUserEmail.textContent = gDriveUser.email || '';
+      }
+      if (gdriveAuthForm) gdriveAuthForm.classList.add('hidden');
+    } else {
+      if (headerGdriveLabel) headerGdriveLabel.textContent = 'Drive';
+      if (btnHeaderGdrive) {
+        btnHeaderGdrive.classList.remove('bg-emerald-600/30', 'border-emerald-500/60');
+        btnHeaderGdrive.classList.add('bg-slate-800/90');
+      }
+      if (gdriveBadgeStatus) {
+        gdriveBadgeStatus.textContent = 'Chưa kết nối';
+        gdriveBadgeStatus.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700';
+      }
+      if (gdriveUserCard) gdriveUserCard.classList.add('hidden');
+      if (gdriveAuthForm) gdriveAuthForm.classList.remove('hidden');
+    }
+
+    if (inputGdriveClientId) {
+      inputGdriveClientId.value = gDriveClientId;
+    }
+  }
+
+  // Lấy thông tin người dùng từ Google
+  async function fetchGoogleUserInfo(token) {
+    try {
+      const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const user = await res.json();
+        gDriveUser = user;
+        localStorage.setItem('TAIMP4MP3_GDRIVE_USER', JSON.stringify(user));
+        return user;
+      }
+    } catch (e) {
+      console.warn('Không thể lấy thông tin người dùng Google:', e);
+    }
+    return null;
+  }
+
+  // Khởi tạo hoặc yêu cầu quyền truy cập Google Drive Token
+  function requestGoogleDriveAuth(callback) {
+    const clientId = (inputGdriveClientId && inputGdriveClientId.value.trim()) || gDriveClientId;
+    if (!clientId) {
+      modalSettings.classList.remove('hidden');
+      if (inputGdriveClientId) {
+        inputGdriveClientId.focus();
+        showNotification('Vui lòng nhập Google OAuth Client ID của bạn để kết nối Drive', 'warning');
+      }
+      return;
+    }
+
+    gDriveClientId = clientId;
+    localStorage.setItem('TAIMP4MP3_GDRIVE_CLIENT_ID', clientId);
+
+    if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
+      showNotification('Đang nạp thư viện Google Identity Services, vui lòng thử lại sau 2 giây...', 'info');
+      return;
+    }
+
+    googleTokenClient = google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: GDRIVE_SCOPE,
+      callback: async (tokenResponse) => {
+        if (tokenResponse.error) {
+          showNotification('Lỗi đăng nhập Google: ' + (tokenResponse.error_description || tokenResponse.error), 'error');
+          return;
+        }
+
+        gDriveToken = tokenResponse.access_token;
+        const expiresIn = parseInt(tokenResponse.expires_in || '3500', 10);
+        gDriveTokenExpiresAt = Date.now() + (expiresIn - 60) * 1000;
+
+        localStorage.setItem('TAIMP4MP3_GDRIVE_TOKEN', gDriveToken);
+        localStorage.setItem('TAIMP4MP3_GDRIVE_EXPIRES', gDriveTokenExpiresAt.toString());
+
+        await fetchGoogleUserInfo(gDriveToken);
+        updateGoogleDriveUI();
+        showNotification(`Đã kết nối thành công với Google Drive! (Thư mục gốc: App\\TaiFile)`, 'success');
+
+        if (typeof callback === 'function') {
+          callback(gDriveToken);
+        }
+      }
+    });
+
+    googleTokenClient.requestAccessToken({ prompt: '' });
+  }
+
+  function logoutGoogleDrive() {
+    if (gDriveToken && typeof google !== 'undefined' && google.accounts && google.accounts.oauth2) {
+      try {
+        google.accounts.oauth2.revoke(gDriveToken, () => {});
+      } catch {}
+    }
+    gDriveToken = null;
+    gDriveTokenExpiresAt = 0;
+    gDriveUser = null;
+    localStorage.removeItem('TAIMP4MP3_GDRIVE_TOKEN');
+    localStorage.removeItem('TAIMP4MP3_GDRIVE_EXPIRES');
+    localStorage.removeItem('TAIMP4MP3_GDRIVE_USER');
+    updateGoogleDriveUI();
+    showNotification('Đã ngắt kết nối với Google Drive');
+  }
+
+  // Tìm hoặc tạo một thư mục đơn lẻ trên Google Drive
+  async function findOrCreateDriveFolder(token, parentId, folderName) {
+    const safeName = folderName.replace(/['\\]/g, '');
+    const query = `'${parentId}' in parents and name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+    const searchUrl = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name)&spaces=drive`;
+
+    const searchRes = await fetch(searchUrl, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    if (searchRes.ok) {
+      const data = await searchRes.json();
+      if (data.files && data.files.length > 0) {
+        return data.files[0].id;
+      }
+    }
+
+    // Không tìm thấy -> Tạo mới
+    const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        name: safeName,
+        mimeType: 'application/vnd.google-apps.folder',
+        parents: [parentId]
+      })
+    });
+
+    if (!createRes.ok) {
+      const errTxt = await createRes.text();
+      throw new Error(`Không thể tạo thư mục '${safeName}': ${errTxt}`);
+    }
+
+    const created = await createRes.json();
+    return created.id;
+  }
+
+  // Tự động kiểm tra và tạo chuỗi phân cấp thư mục App\TaiFile\{Lop n}\{ChuDe}\{VanDe}\ChuyenDe
+  async function ensureDriveHierarchy(token, customPath, onStepProgress) {
+    // 1. Gốc: App
+    onStepProgress('Kiểm tra thư mục gốc App...');
+    const appId = await findOrCreateDriveFolder(token, 'root', GDRIVE_ROOT_FOLDER_NAME);
+
+    // 2. Thư mục con: TaiFile
+    onStepProgress('Kiểm tra thư mục con TaiFile...');
+    const taiFileId = await findOrCreateDriveFolder(token, appId, GDRIVE_SUB_FOLDER_NAME);
+
+    // 3. Phân cấp người dùng nhập: e.g. Lop12\TiengAnh\TuVung\Part1
+    let currentParentId = taiFileId;
+    const segments = customPath
+      .split(/[\\/]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    for (const seg of segments) {
+      onStepProgress(`Kiểm tra / tạo thư mục: ${seg}...`);
+      currentParentId = await findOrCreateDriveFolder(token, currentParentId, seg);
+    }
+
+    return currentParentId;
+  }
+
+  // Upload file media lên Google Drive với Resumable Upload và thanh tiến trình thời gian thực
+  async function uploadMediaBlobToDrive(token, folderId, filename, mediaUrl, mimeType, onProgress) {
+    onProgress(15, 'Đang tải dữ liệu tệp từ máy chủ...');
+    const fetchRes = await fetch(mediaUrl);
+    if (!fetchRes.ok) {
+      throw new Error(`Không thể tải dữ liệu video/audio (HTTP ${fetchRes.status})`);
+    }
+    const blob = await fetchRes.blob();
+    const totalBytes = blob.size;
+
+    onProgress(30, 'Khởi tạo luồng lưu trữ trên Google Drive...');
+
+    const initRes = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': mimeType,
+        'X-Upload-Content-Length': totalBytes.toString()
+      },
+      body: JSON.stringify({
+        name: filename,
+        parents: [folderId]
+      })
+    });
+
+    if (!initRes.ok) {
+      const errTxt = await initRes.text();
+      throw new Error(`Khởi tạo tải lên Drive thất bại: ${errTxt}`);
+    }
+
+    const uploadUrl = initRes.headers.get('Location');
+    if (!uploadUrl) {
+      throw new Error('Google Drive không trả về URL tải lên resumable');
+    }
+
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', uploadUrl, true);
+      xhr.setRequestHeader('Content-Type', mimeType);
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const rawPercent = Math.round((e.loaded / e.total) * 65);
+          const displayPercent = 30 + rawPercent;
+          const mbUploaded = (e.loaded / (1024 * 1024)).toFixed(1);
+          const mbTotal = (e.total / (1024 * 1024)).toFixed(1);
+          onProgress(displayPercent, `Đang tải lên Drive: ${mbUploaded}MB / ${mbTotal}MB (${Math.round((e.loaded / e.total) * 100)}%)...`);
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const data = JSON.parse(xhr.responseText);
+            resolve(data);
+          } catch {
+            resolve({ id: 'uploaded' });
+          }
+        } else {
+          reject(new Error(`Tải lên Drive thất bại với mã HTTP ${xhr.status}: ${xhr.responseText}`));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error('Mất kết nối mạng khi tải lên Google Drive'));
+      xhr.send(blob);
+    });
+  }
+
+  // --- Hộp Thoại Sửa Tên & Tải Xuống / Lưu Google Drive (Rename Download Modal) ---
   function sanitizeFilename(name) {
     if (!name) return 'video';
     return name
@@ -801,11 +1205,27 @@ document.addEventListener('DOMContentLoaded', () => {
       .substring(0, 100) || 'video';
   }
 
+  let currentTitleModeIsUnaccent = true;
+  let unaccentSuggestedTitle = '';
+  let rawSanitizedTitle = '';
+
   function openRenameDialog(options) {
     currentPendingDownload = options;
 
-    const baseName = sanitizeFilename(options.rawTitle);
-    inputRenameFilename.value = baseName;
+    rawSanitizedTitle = sanitizeFilename(options.rawTitle);
+    unaccentSuggestedTitle = generateNoSpaceNoAccentTitle(options.rawTitle);
+
+    // Mặc định đề xuất tên không dấu không cách
+    currentTitleModeIsUnaccent = true;
+    inputRenameFilename.value = unaccentSuggestedTitle;
+    if (labelToggleTitleMode) labelToggleTitleMode.textContent = 'Dùng tên gốc';
+
+    // Đề xuất phân cấp thư mục {Lop n}\{ChuDe}\{VanDe}\ChuyenDe
+    const hier = generateSuggestedHierarchy(options.rawTitle);
+    if (inputGdrivePath) {
+      inputGdrivePath.value = hier.fullPath;
+    }
+
     labelRenameExt.textContent = `.${options.ext}`;
     renameBadgeExt.textContent = options.ext;
     renameBadgeQuality.textContent = options.quality || 'Chất lượng cao';
@@ -821,6 +1241,14 @@ document.addEventListener('DOMContentLoaded', () => {
       renameBadgeIcon.innerHTML = '<i data-lucide="video" class="w-5 h-5 text-blue-400"></i>';
       renameBadgeIcon.className = 'w-10 h-10 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0';
     }
+
+    // Reset progress card
+    if (gdriveUploadStatusCard) gdriveUploadStatusCard.classList.add('hidden');
+    if (gdriveResultLinkContainer) gdriveResultLinkContainer.classList.add('hidden');
+    if (gdriveSuccessIcon) gdriveSuccessIcon.classList.add('hidden');
+    if (gdriveProgressSpinner) gdriveProgressSpinner.classList.remove('hidden');
+    if (btnSaveToGdrive) btnSaveToGdrive.disabled = false;
+    if (btnConfirmDownload) btnConfirmDownload.disabled = false;
 
     if (window.lucide) {
       window.lucide.createIcons();
@@ -845,6 +1273,39 @@ document.addEventListener('DOMContentLoaded', () => {
     if (e.target === modalRename) closeRenameDialog();
   });
 
+  // Nút chuyển đổi nhanh tên không dấu / tên gốc
+  if (btnToggleUnaccentTitle) {
+    btnToggleUnaccentTitle.addEventListener('click', () => {
+      currentTitleModeIsUnaccent = !currentTitleModeIsUnaccent;
+      if (currentTitleModeIsUnaccent) {
+        inputRenameFilename.value = unaccentSuggestedTitle;
+        labelToggleTitleMode.textContent = 'Dùng tên gốc';
+      } else {
+        inputRenameFilename.value = rawSanitizedTitle;
+        labelToggleTitleMode.textContent = 'Không dấu không cách';
+      }
+      inputRenameFilename.focus();
+    });
+  }
+
+  // Bấm chọn nhanh các tag cấp độ thư mục
+  document.querySelectorAll('.tag-hier').forEach((tag) => {
+    tag.addEventListener('click', () => {
+      if (!inputGdrivePath) return;
+      const pos = parseInt(tag.getAttribute('data-segment-pos') || '0', 10);
+      const val = tag.getAttribute('data-val') || '';
+      let currentSegments = inputGdrivePath.value.trim().split(/[\\/]+/).filter(Boolean);
+
+      while (currentSegments.length < 4) {
+        currentSegments.push(currentSegments.length === 0 ? 'LopChung' : (currentSegments.length === 1 ? 'KienThuc' : (currentSegments.length === 2 ? 'TongQuan' : 'ChuyenDe1')));
+      }
+
+      currentSegments[pos] = val;
+      inputGdrivePath.value = currentSegments.join('\\');
+      inputGdrivePath.focus();
+    });
+  });
+
   inputRenameFilename.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -854,6 +1315,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Tải về máy cục bộ
   btnConfirmDownload.addEventListener('click', () => {
     if (!currentPendingDownload) return;
 
@@ -867,7 +1329,6 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // Tải về định dạng thông thường
     let finalDownloadUrl = currentPendingDownload.url;
     try {
       if (finalDownloadUrl.includes('/api/download')) {
@@ -878,15 +1339,113 @@ document.addEventListener('DOMContentLoaded', () => {
         finalDownloadUrl = `${currentApiBase.replace(/\/$/, '')}/api/download?url=${encodeURIComponent(finalDownloadUrl)}&title=${encodeURIComponent(customName)}&ext=${ext}`;
       }
     } catch {
-      // Giữ nguyên URL nếu lỗi parse
+      // Giữ nguyên URL
     }
 
     closeRenameDialog();
-    showNotification(`Đang bắt đầu tải về: ${fullFilename}`);
+    showNotification(`Đang bắt đầu tải về máy: ${fullFilename}`);
 
     const a = document.createElement('a');
     a.href = finalDownloadUrl;
     a.download = fullFilename;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 120);
+  });
+
+  // Lưu trực tiếp sang Google Drive với kiểm tra & tạo thư mục tự động
+  if (btnSaveToGdrive) {
+    btnSaveToGdrive.addEventListener('click', async () => {
+      if (!currentPendingDownload) return;
+
+      const customName = sanitizeFilename(inputRenameFilename.value.trim());
+      const ext = currentPendingDownload.ext;
+      const fullFilename = `${customName}.${ext}`;
+      const folderPath = (inputGdrivePath && inputGdrivePath.value.trim()) || 'LopChung\\KienThuc\\TongQuan\\ChuyenDe1';
+
+      // Kiểm tra đăng nhập Google Drive
+      const isAuthed = !!gDriveToken && Date.now() < gDriveTokenExpiresAt;
+      if (!isAuthed) {
+        requestGoogleDriveAuth((newToken) => {
+          // Khi đăng nhập xong, tiếp tục lưu ngay
+          executeSaveFileToDrive(newToken, folderPath, fullFilename, ext);
+        });
+        return;
+      }
+
+      await executeSaveFileToDrive(gDriveToken, folderPath, fullFilename, ext);
+    });
+  }
+
+  async function executeSaveFileToDrive(token, folderPath, fullFilename, ext) {
+    if (!currentPendingDownload) return;
+
+    // Hiển thị thanh tiến trình
+    gdriveUploadStatusCard.classList.remove('hidden');
+    gdriveResultLinkContainer.classList.add('hidden');
+    gdriveSuccessIcon.classList.add('hidden');
+    gdriveProgressSpinner.classList.remove('hidden');
+    btnSaveToGdrive.disabled = true;
+    btnConfirmDownload.disabled = true;
+
+    function setProgress(percent, text) {
+      gdriveProgressPercent.textContent = `${percent}%`;
+      gdriveProgressBar.style.width = `${percent}%`;
+      gdriveProgressText.textContent = text;
+    }
+
+    try {
+      setProgress(5, 'Đang kiểm tra & chuẩn bị thư mục App\\TaiFile...');
+
+      // 1. Kiểm tra và tạo cấu trúc thư mục
+      const targetFolderId = await ensureDriveHierarchy(token, folderPath, (stepText) => {
+        setProgress(10, stepText);
+      });
+
+      // 2. Xác định download URL
+      let finalDownloadUrl = currentPendingDownload.url;
+      try {
+        if (finalDownloadUrl.includes('/api/download')) {
+          const u = new URL(finalDownloadUrl, window.location.origin);
+          u.searchParams.set('title', fullFilename.replace(/\.[^.]+$/, ''));
+          finalDownloadUrl = u.toString();
+        } else {
+          finalDownloadUrl = `${currentApiBase.replace(/\/$/, '')}/api/download?url=${encodeURIComponent(finalDownloadUrl)}&title=${encodeURIComponent(fullFilename.replace(/\.[^.]+$/, ''))}&ext=${ext}`;
+        }
+      } catch {}
+
+      const mimeType = ext === 'mp4' ? 'video/mp4' : (ext === 'mp3' ? 'audio/mpeg' : 'application/octet-stream');
+
+      // 3. Tải file và upload lên Drive
+      const uploadedFile = await uploadMediaBlobToDrive(token, targetFolderId, fullFilename, finalDownloadUrl, mimeType, (percent, msg) => {
+        setProgress(percent, msg);
+      });
+
+      // 4. Thành công
+      setProgress(100, 'Đã lưu thành công vào Google Drive!');
+      gdriveProgressSpinner.classList.add('hidden');
+      gdriveSuccessIcon.classList.remove('hidden');
+      linkOpenGdriveFile.href = `https://drive.google.com/file/d/${uploadedFile.id}/view`;
+      gdriveResultLinkContainer.classList.remove('hidden');
+
+      showNotification(`Đã lưu tệp vào Google Drive: App\\TaiFile\\${folderPath}\\${fullFilename}`, 'success');
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+    } catch (err) {
+      console.error('Lỗi khi lưu lên Drive:', err);
+      setProgress(0, `Lỗi: ${err.message || 'Không thể lưu lên Google Drive'}`);
+      gdriveProgressSpinner.classList.add('hidden');
+      showNotification(`Lỗi lưu Drive: ${err.message}`, 'error');
+    } finally {
+      btnSaveToGdrive.disabled = false;
+      btnConfirmDownload.disabled = false;
+    }
+  }
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     document.body.appendChild(a);
@@ -1310,6 +1869,36 @@ document.addEventListener('DOMContentLoaded', () => {
     showToast('🎉 TaiMP4MP3 đã được cài đặt vào thiết bị của bạn!');
     if (headerInstallText) headerInstallText.textContent = 'Đã Cài Đặt';
   });
+
+  // --- GOOGLE DRIVE AUTH & SETTINGS EVENT LISTENERS ---
+  if (btnHeaderGdrive) {
+    btnHeaderGdrive.addEventListener('click', () => {
+      const isAuthed = !!gDriveToken && Date.now() < gDriveTokenExpiresAt;
+      if (isAuthed) {
+        modalSettings.classList.remove('hidden');
+      } else {
+        requestGoogleDriveAuth();
+      }
+    });
+  }
+
+  if (btnGdriveLogin) {
+    btnGdriveLogin.addEventListener('click', () => {
+      requestGoogleDriveAuth();
+    });
+  }
+
+  if (btnGdriveLogout) {
+    btnGdriveLogout.addEventListener('click', () => {
+      logoutGoogleDrive();
+    });
+  }
+
+  // Khởi tạo trạng thái Google Drive từ localStorage
+  updateGoogleDriveUI();
+  if (gDriveToken && Date.now() < gDriveTokenExpiresAt) {
+    fetchGoogleUserInfo(gDriveToken).then(() => updateGoogleDriveUI());
+  }
 
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('/sw.js').catch((err) => {
