@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taimp4mp3-v3.8';
+const CACHE_NAME = 'taimp4mp3-v3.9';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

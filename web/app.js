@@ -118,6 +118,23 @@ document.addEventListener('DOMContentLoaded', () => {
   // Google Drive DOM Elements
   const btnHeaderGdrive = document.getElementById('btn-header-gdrive');
   const headerGdriveLabel = document.getElementById('header-gdrive-label');
+  const headerAuthIconContainer = document.getElementById('header-auth-icon-container');
+  const headerUserAvatar = document.getElementById('header-user-avatar');
+  const headerAuthStatusDot = document.getElementById('header-auth-status-dot');
+
+  // Modal Account
+  const modalGdriveAccount = document.getElementById('modal-gdrive-account');
+  const btnCloseGdriveModal = document.getElementById('btn-close-gdrive-modal');
+  const modalGdriveConnectedView = document.getElementById('modal-gdrive-connected-view');
+  const modalGdriveUserAvatar = document.getElementById('modal-gdrive-user-avatar');
+  const modalGdriveUserName = document.getElementById('modal-gdrive-user-name');
+  const modalGdriveUserEmail = document.getElementById('modal-gdrive-user-email');
+  const btnModalGdriveSwitch = document.getElementById('btn-modal-gdrive-switch');
+  const btnModalGdriveLogout = document.getElementById('btn-modal-gdrive-logout');
+  const modalGdriveLoginView = document.getElementById('modal-gdrive-login-view');
+  const btnModalGdriveLoginDirect = document.getElementById('btn-modal-gdrive-login-direct');
+  const inputModalClientId = document.getElementById('input-modal-client-id');
+
   const gdriveBadgeStatus = document.getElementById('gdrive-badge-status');
   const gdriveUserCard = document.getElementById('gdrive-user-card');
   const gdriveUserAvatar = document.getElementById('gdrive-user-avatar');
@@ -838,66 +855,114 @@ document.addEventListener('DOMContentLoaded', () => {
     return pascal.substring(0, 80) || 'Video';
   }
 
-  // Đề xuất cấp độ lưu vào thư mục dạng: {Lop n}\{ChuDe}\{VanDe}\ChuyenDe
+  // Đề xuất cấp độ lưu vào thư mục dạng: Lớp\Môn\Chủ đề\Vấn đề\Chuyên đề
   function generateSuggestedHierarchy(rawTitle) {
     if (!rawTitle) {
-      return { lop: 'LopChung', chuDe: 'KienThuc', vanDe: 'TongQuan', chuyenDe: 'ChuyenDe1', fullPath: 'LopChung\\KienThuc\\TongQuan\\ChuyenDe1' };
+      return { 
+        lop: 'LopChung', 
+        mon: 'KienThuc', 
+        chuDe: 'TongQuan', 
+        vanDe: 'LyThuyet', 
+        chuyenDe: 'ChuyenDe1', 
+        fullPath: 'LopChung\\KienThuc\\TongQuan\\LyThuyet\\ChuyenDe1' 
+      };
     }
     
     const tClean = removeVietnameseAccents(rawTitle.toLowerCase());
 
-    // 1. {Lop n}
+    // 1. {Lop}
     let lop = 'LopChung';
-    const mLop = tClean.match(/\b(?:lop|khoi|grade)\s*(\d{1,2})\b/) || tClean.match(/\b(1[0-2]|[1-9])\b/);
-    if (tClean.includes('lop 12') || tClean.includes('lop12') || tClean.includes('thpt') || tClean.includes('thi tot nghiep') || tClean.includes('dai hoc quoc gia')) {
+    if (tClean.includes('lop 12') || tClean.includes('lop12') || tClean.includes('khoi 12') || tClean.includes('grade 12') || tClean.includes('thpt') || tClean.includes('thi tot nghiep') || tClean.includes('dai hoc quoc gia')) {
       lop = 'Lop12';
-    } else if (tClean.includes('lop 11') || tClean.includes('lop11')) {
+    } else if (tClean.includes('lop 11') || tClean.includes('lop11') || tClean.includes('khoi 11') || tClean.includes('grade 11')) {
       lop = 'Lop11';
-    } else if (tClean.includes('lop 10') || tClean.includes('lop10') || tClean.includes('vao 10')) {
+    } else if (tClean.includes('lop 10') || tClean.includes('lop10') || tClean.includes('khoi 10') || tClean.includes('grade 10') || tClean.includes('vao 10')) {
       lop = 'Lop10';
-    } else if (tClean.includes('lop 9') || tClean.includes('lop9') || tClean.includes('thcs')) {
+    } else if (tClean.includes('lop 9') || tClean.includes('lop9') || tClean.includes('khoi 9') || tClean.includes('thcs')) {
       lop = 'Lop9';
-    } else if (mLop) {
-      const num = mLop[1] || mLop[0];
-      lop = `Lop${num}`;
+    } else if (tClean.includes('lop 8') || tClean.includes('lop8')) {
+      lop = 'Lop8';
+    } else if (tClean.includes('lop 7') || tClean.includes('lop7')) {
+      lop = 'Lop7';
+    } else if (tClean.includes('lop 6') || tClean.includes('lop6')) {
+      lop = 'Lop6';
+    } else if (tClean.includes('lop 5') || tClean.includes('lop5') || tClean.includes('tieu hoc') || tClean.includes('primary')) {
+      lop = 'Lop5';
+    } else if (tClean.includes('lop 4') || tClean.includes('lop4')) {
+      lop = 'Lop4';
+    } else if (tClean.includes('lop 3') || tClean.includes('lop3')) {
+      lop = 'Lop3';
+    } else if (tClean.includes('lop 2') || tClean.includes('lop2')) {
+      lop = 'Lop2';
+    } else if (tClean.includes('lop 1') || tClean.includes('lop1')) {
+      lop = 'Lop1';
     } else if (tClean.includes('dai hoc') || tClean.includes('sinh vien')) {
       lop = 'DaiHoc';
     }
 
-    // 2. {ChuDe}
-    let chuDe = 'KienThuc';
+    // 2. {Mon}
+    let mon = 'KienThuc';
     const subjects = [
-      { name: 'Toan', kws: ['toan', 'hinh hoc', 'giai tich', 'dai so', 'xac suat', 'dao ham', 'tich phan', 'luong giac', 'toanhoc'] },
-      { name: 'TiengAnh', kws: ['tieng anh', 'english', 'ielts', 'toeic', 'grammar', 'vocabulary', 'speaking', 'tuhoctienganh', 'hoctienganh', 'tienganhgiaotiep'] },
-      { name: 'VatLy', kws: ['vat ly', 'vat li', 'co hoc', 'quang hoc', 'dien xoay chieu', 'nhiet hoc', 'song co'] },
-      { name: 'HoaHoc', kws: ['hoa hoc', 'hoa vo co', 'hoa huu co', 'este', 'axit', 'kim loai'] },
-      { name: 'SinhHoc', kws: ['sinh hoc', 'di truyen', 'te bao', 'adn', 'sinh thai'] },
-      { name: 'TinHoc', kws: ['tin hoc', 'lap trinh', 'python', 'javascript', 'excel', 'word', 'cntt', 'code', 'vlookup'] },
-      { name: 'NguVan', kws: ['ngu van', 'van hoc', 'tap lam van', 'nghi luan', 'tac pham'] },
-      { name: 'LichSu', kws: ['lich su', 'su viet nam', 'the chien'] },
-      { name: 'DiaLy', kws: ['dia ly', 'dia li', 'khi hau', 'dia hinh'] },
+      { name: 'Toan', kws: ['toan', 'toanhoc', 'hinh hoc', 'giai tich', 'dai so', 'xac suat', 'dao ham', 'tich phan', 'luong giac', 'ham so', 'bat dang thuc'] },
+      { name: 'TiengAnh', kws: ['tieng anh', 'english', 'ielts', 'toeic', 'grammar', 'vocabulary', 'speaking', 'listening', 'tuhoctienganh', 'hoctienganh', 'tienganhgiaotiep'] },
+      { name: 'VatLy', kws: ['vat ly', 'vat li', 'co hoc', 'quang hoc', 'dien xoay chieu', 'nhiet hoc', 'song co', 'dao dong', 'song anh sang'] },
+      { name: 'HoaHoc', kws: ['hoa hoc', 'hoa vo co', 'hoa huu co', 'este', 'axit', 'kim loai', 'phi kim', 'phan ung'] },
+      { name: 'SinhHoc', kws: ['sinh hoc', 'di truyen', 'te bao', 'adn', 'sinh thai', 'tien hoa'] },
+      { name: 'TinHoc', kws: ['tin hoc', 'lap trinh', 'python', 'javascript', 'excel', 'word', 'powerpoint', 'cntt', 'code', 'vlookup', 'html', 'css'] },
+      { name: 'NguVan', kws: ['ngu van', 'van hoc', 'tap lam van', 'nghi luan', 'tac pham', 'tho', 'truyen'] },
+      { name: 'LichSu', kws: ['lich su', 'su viet nam', 'the chien', 'khang chien'] },
+      { name: 'DiaLy', kws: ['dia ly', 'dia li', 'khi hau', 'dia hinh', 'dan cu'] },
       { name: 'KyNang', kws: ['ky nang', 'tu duy', 'phat trien', 'thu thuat', 'meo vat', 'tu hoc'] },
-      { name: 'KhoaHoc', kws: ['khoa hoc', 'kham pha', 'vu tru', 'the gioi'] },
-      { name: 'AmNhac', kws: ['am nhac', 'guitar', 'piano', 'cover', 'ca khuc', 'hat'] },
-      { name: 'GiaiTri', kws: ['hai huoc', 'vlog', 'phim', 'xuhuong', 'trend', 'tiktok'] }
+      { name: 'AmNhac', kws: ['am nhac', 'guitar', 'piano', 'cover', 'ca khuc', 'hat', 'remix'] }
     ];
     for (const sub of subjects) {
       if (sub.kws.some(kw => tClean.includes(kw))) {
-        chuDe = sub.name;
+        mon = sub.name;
         break;
       }
     }
 
-    // 3. {VanDe}
-    let vanDe = 'TongQuan';
+    // 3. {ChuDe}
+    let chuDe = 'TongQuan';
+    if (mon === 'TiengAnh') {
+      if (tClean.includes('tu vung') || tClean.includes('vocabulary') || tClean.includes('topic') || tClean.includes('word')) chuDe = 'TuVung';
+      else if (tClean.includes('ngu phap') || tClean.includes('grammar') || tClean.includes('thi ')) chuDe = 'NguPhap';
+      else if (tClean.includes('phat am') || tClean.includes('speaking') || tClean.includes('giao tiep') || tClean.includes('hoi thoai')) chuDe = 'GiaoTiep';
+      else if (tClean.includes('doc hieu') || tClean.includes('reading') || tClean.includes('bai doc')) chuDe = 'DocHieu';
+      else if (tClean.includes('listening') || tClean.includes('nghe')) chuDe = 'LuyenNghe';
+      else chuDe = 'TiengAnhGiaoTiep';
+    } else if (mon === 'Toan') {
+      if (tClean.includes('ham so') || tClean.includes('cuc tri') || tClean.includes('dong bien')) chuDe = 'HamSo';
+      else if (tClean.includes('hinh hoc') || tClean.includes('khong gian') || tClean.includes('khoang cach')) chuDe = 'HinhHoc';
+      else if (tClean.includes('tich phan') || tClean.includes('nguyen ham')) chuDe = 'TichPhan';
+      else if (tClean.includes('xac suat') || tClean.includes('to hop')) chuDe = 'XacSuat';
+      else if (tClean.includes('luong giac')) chuDe = 'LuongGiac';
+      else chuDe = 'DaiSo';
+    } else if (mon === 'VatLy') {
+      if (tClean.includes('dao dong') || tClean.includes('con lac')) chuDe = 'DaoDongCo';
+      else if (tClean.includes('dien') || tClean.includes('mach')) chuDe = 'DienXoayChieu';
+      else if (tClean.includes('song')) chuDe = 'SongCo';
+      else if (tClean.includes('quang')) chuDe = 'QuangHoc';
+      else chuDe = 'CoHoc';
+    } else if (mon === 'TinHoc') {
+      if (tClean.includes('excel') || tClean.includes('vlookup')) chuDe = 'Excel';
+      else if (tClean.includes('python')) chuDe = 'Python';
+      else if (tClean.includes('word')) chuDe = 'Word';
+      else chuDe = 'LapTrinh';
+    } else {
+      chuDe = 'KienThucChung';
+    }
+
+    // 4. {VanDe}
+    let vanDe = 'LyThuyet';
     const issues = [
-      { name: 'TuVung', kws: ['tu vung', 'vocabulary', 'word', 'topic', 'doc hieu'] },
-      { name: 'NguPhap', kws: ['ngu phap', 'grammar', 'cau truc', 'thi hien tai', 'thi qua khu'] },
-      { name: 'GiaoTiep', kws: ['giao tiep', 'speaking', 'listening', 'phat am', 'hoi thoai', 'tienganhgiaotiep'] },
       { name: 'LyThuyet', kws: ['ly thuyet', 'kien thuc', 'dinh ly', 'khai niem', 'cong thuc'] },
-      { name: 'BaiTap', kws: ['bai tap', 'giai de', 'chua de', 'luyen thi', 'vi du'] },
-      { name: 'OnThi', kws: ['on thi', 'on tap', 'tong on', 'cap toc', 'thpt quoc gia'] },
-      { name: 'MeoVat', kws: ['meo', 'tips', 'thu thuat', 'tinh nhanh', 'cach lam', 'huong dan'] }
+      { name: 'BaiTap', kws: ['bai tap', 'giai de', 'chua de', 'luyen thi', 'vi du', 'luyen tap'] },
+      { name: 'OnThi', kws: ['on thi', 'on tap', 'tong on', 'cap toc', 'thpt quoc gia', 'tot nghiep'] },
+      { name: 'CucTri', kws: ['cuc tri', 'gia tri lon nhat', 'gia tri nho nhat', 'max min'] },
+      { name: 'DocHieu', kws: ['doc hieu', 'bai doc', 'reading'] },
+      { name: 'GiaoTiep', kws: ['giao tiep', 'speaking', 'listening', 'phat am', 'hoi thoai'] },
+      { name: 'MeoNhanh', kws: ['meo', 'tips', 'thu thuat', 'tinh nhanh', 'cach lam', 'huong dan'] }
     ];
     for (const iss of issues) {
       if (iss.kws.some(kw => tClean.includes(kw))) {
@@ -906,9 +971,9 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // 4. ChuyenDe
+    // 5. {ChuyenDe}
     let chuyenDe = 'ChuyenDe1';
-    const mPart = tClean.match(/\b(?:part|bai|phan|chuong|tap|so)\s*(\d+)\b/);
+    const mPart = tClean.match(/\b(?:part|bai|phan|chuong|tap|so|dang)\s*(\d+)\b/);
     if (mPart) {
       chuyenDe = `Part${mPart[1]}`;
     } else {
@@ -918,8 +983,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    const fullPath = `${lop}\\${chuDe}\\${vanDe}\\${chuyenDe}`;
-    return { lop, chuDe, vanDe, chuyenDe, fullPath };
+    const fullPath = `${lop}\\${mon}\\${chuDe}\\${vanDe}\\${chuyenDe}`;
+    return { lop, mon, chuDe, vanDe, chuyenDe, fullPath };
   }
 
   // --- GOOGLE DRIVE INTEGRATION MODULE ---
@@ -938,17 +1003,50 @@ document.addEventListener('DOMContentLoaded', () => {
   let gDriveClientId = localStorage.getItem('TAIMP4MP3_GDRIVE_CLIENT_ID') || '';
   let googleTokenClient = null;
 
+  function openGdriveAccountModal() {
+    if (!modalGdriveAccount) return;
+    updateGoogleDriveUI();
+    modalGdriveAccount.classList.remove('hidden');
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  function closeGdriveAccountModal() {
+    if (!modalGdriveAccount) return;
+    modalGdriveAccount.classList.add('hidden');
+  }
+
   function updateGoogleDriveUI() {
     const isAuthed = !!gDriveToken && Date.now() < gDriveTokenExpiresAt;
 
     if (isAuthed && gDriveUser) {
-      if (headerGdriveLabel) headerGdriveLabel.textContent = gDriveUser.name || 'Drive (Đã kết nối)';
-      if (btnHeaderGdrive) {
-        btnHeaderGdrive.classList.add('bg-emerald-600/30', 'border-emerald-500/60');
-        btnHeaderGdrive.classList.remove('bg-slate-800/90');
+      // Header Button (Logged In State)
+      if (headerGdriveLabel) {
+        const shortName = gDriveUser.given_name || gDriveUser.name || (gDriveUser.email ? gDriveUser.email.split('@')[0] : 'Đã đăng nhập');
+        headerGdriveLabel.textContent = shortName;
+        headerGdriveLabel.className = 'text-xs font-bold text-emerald-400 group-hover:text-emerald-300';
       }
+      if (btnHeaderGdrive) {
+        btnHeaderGdrive.classList.add('bg-emerald-600/20', 'border-emerald-500/50');
+        btnHeaderGdrive.classList.remove('bg-slate-800/90', 'hover:bg-slate-700/80', 'border-slate-700/80');
+        btnHeaderGdrive.title = `Đã đăng nhập: ${gDriveUser.email || gDriveUser.name} (Bấm để quản lý tài khoản)`;
+      }
+      if (headerAuthIconContainer) headerAuthIconContainer.classList.add('hidden');
+      if (headerUserAvatar) {
+        headerUserAvatar.src = gDriveUser.picture || 'https://www.gravatar.com/avatar/?d=mp';
+        headerUserAvatar.classList.remove('hidden');
+      }
+      if (headerAuthStatusDot) headerAuthStatusDot.classList.remove('hidden');
+
+      // Modal Account Views
+      if (modalGdriveConnectedView) modalGdriveConnectedView.classList.remove('hidden');
+      if (modalGdriveLoginView) modalGdriveLoginView.classList.add('hidden');
+      if (modalGdriveUserAvatar) modalGdriveUserAvatar.src = gDriveUser.picture || 'https://www.gravatar.com/avatar/?d=mp';
+      if (modalGdriveUserName) modalGdriveUserName.textContent = gDriveUser.name || 'Tài khoản Google';
+      if (modalGdriveUserEmail) modalGdriveUserEmail.textContent = gDriveUser.email || '';
+
+      // Settings Modal Badge
       if (gdriveBadgeStatus) {
-        gdriveBadgeStatus.textContent = 'Đã kết nối';
+        gdriveBadgeStatus.textContent = 'Đã đăng nhập';
         gdriveBadgeStatus.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
       }
       if (gdriveUserCard) {
@@ -958,14 +1056,29 @@ document.addEventListener('DOMContentLoaded', () => {
         if (gdriveUserEmail) gdriveUserEmail.textContent = gDriveUser.email || '';
       }
       if (gdriveAuthForm) gdriveAuthForm.classList.add('hidden');
+
     } else {
-      if (headerGdriveLabel) headerGdriveLabel.textContent = 'Drive';
-      if (btnHeaderGdrive) {
-        btnHeaderGdrive.classList.remove('bg-emerald-600/30', 'border-emerald-500/60');
-        btnHeaderGdrive.classList.add('bg-slate-800/90');
+      // Header Button (Logged Out State: "Đăng nhập")
+      if (headerGdriveLabel) {
+        headerGdriveLabel.textContent = 'Đăng nhập';
+        headerGdriveLabel.className = 'text-xs font-semibold text-slate-200 group-hover:text-white';
       }
+      if (btnHeaderGdrive) {
+        btnHeaderGdrive.classList.remove('bg-emerald-600/20', 'border-emerald-500/50');
+        btnHeaderGdrive.classList.add('bg-slate-800/90', 'hover:bg-slate-700/80', 'border-slate-700/80');
+        btnHeaderGdrive.title = 'Đăng nhập tài khoản Google để lưu file vào Google Drive (App\\TaiFile)';
+      }
+      if (headerAuthIconContainer) headerAuthIconContainer.classList.remove('hidden');
+      if (headerUserAvatar) headerUserAvatar.classList.add('hidden');
+      if (headerAuthStatusDot) headerAuthStatusDot.classList.add('hidden');
+
+      // Modal Account Views
+      if (modalGdriveConnectedView) modalGdriveConnectedView.classList.add('hidden');
+      if (modalGdriveLoginView) modalGdriveLoginView.classList.remove('hidden');
+
+      // Settings Modal Badge
       if (gdriveBadgeStatus) {
-        gdriveBadgeStatus.textContent = 'Chưa kết nối';
+        gdriveBadgeStatus.textContent = 'Chưa đăng nhập';
         gdriveBadgeStatus.className = 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700';
       }
       if (gdriveUserCard) gdriveUserCard.classList.add('hidden');
@@ -974,6 +1087,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (inputGdriveClientId) {
       inputGdriveClientId.value = gDriveClientId;
+    }
+    if (inputModalClientId) {
+      inputModalClientId.value = gDriveClientId;
     }
   }
 
@@ -997,12 +1113,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Khởi tạo hoặc yêu cầu quyền truy cập Google Drive Token
   function requestGoogleDriveAuth(callback) {
-    const clientId = (inputGdriveClientId && inputGdriveClientId.value.trim()) || gDriveClientId;
+    const clientId = (inputModalClientId && inputModalClientId.value.trim()) || (inputGdriveClientId && inputGdriveClientId.value.trim()) || gDriveClientId;
     if (!clientId) {
-      modalSettings.classList.remove('hidden');
-      if (inputGdriveClientId) {
-        inputGdriveClientId.focus();
-        showNotification('Vui lòng nhập Google OAuth Client ID của bạn để kết nối Drive', 'warning');
+      openGdriveAccountModal();
+      if (inputModalClientId) {
+        inputModalClientId.focus();
+        showNotification('Vui lòng nhập Google OAuth Client ID của bạn để đăng nhập', 'warning');
       }
       return;
     }
@@ -1033,7 +1149,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         await fetchGoogleUserInfo(gDriveToken);
         updateGoogleDriveUI();
-        showNotification(`Đã kết nối thành công với Google Drive! (Thư mục gốc: App\\TaiFile)`, 'success');
+        closeGdriveAccountModal();
+        showNotification(`🎉 Đã đăng nhập Gmail thành công! App đã có quyền lưu file vào Google Drive (App\\TaiFile)`, 'success');
 
         if (typeof callback === 'function') {
           callback(gDriveToken);
@@ -1296,8 +1413,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const val = tag.getAttribute('data-val') || '';
       let currentSegments = inputGdrivePath.value.trim().split(/[\\/]+/).filter(Boolean);
 
-      while (currentSegments.length < 4) {
-        currentSegments.push(currentSegments.length === 0 ? 'LopChung' : (currentSegments.length === 1 ? 'KienThuc' : (currentSegments.length === 2 ? 'TongQuan' : 'ChuyenDe1')));
+      const defaultSegs = ['LopChung', 'KienThuc', 'TongQuan', 'LyThuyet', 'ChuyenDe1'];
+      while (currentSegments.length < 5) {
+        currentSegments.push(defaultSegs[currentSegments.length]);
       }
 
       currentSegments[pos] = val;
@@ -1363,7 +1481,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const customName = sanitizeFilename(inputRenameFilename.value.trim());
       const ext = currentPendingDownload.ext;
       const fullFilename = `${customName}.${ext}`;
-      const folderPath = (inputGdrivePath && inputGdrivePath.value.trim()) || 'LopChung\\KienThuc\\TongQuan\\ChuyenDe1';
+      const folderPath = (inputGdrivePath && inputGdrivePath.value.trim()) || 'LopChung\\KienThuc\\TongQuan\\LyThuyet\\ChuyenDe1';
 
       // Kiểm tra đăng nhập Google Drive
       const isAuthed = !!gDriveToken && Date.now() < gDriveTokenExpiresAt;
@@ -1864,15 +1982,52 @@ document.addEventListener('DOMContentLoaded', () => {
     if (headerInstallText) headerInstallText.textContent = 'Đã Cài Đặt';
   });
 
-  // --- GOOGLE DRIVE AUTH & SETTINGS EVENT LISTENERS ---
+  // --- GOOGLE DRIVE AUTH & MODAL ACCOUNT EVENT LISTENERS ---
   if (btnHeaderGdrive) {
     btnHeaderGdrive.addEventListener('click', () => {
-      const isAuthed = !!gDriveToken && Date.now() < gDriveTokenExpiresAt;
-      if (isAuthed) {
-        modalSettings.classList.remove('hidden');
-      } else {
-        requestGoogleDriveAuth();
+      openGdriveAccountModal();
+    });
+  }
+
+  if (btnCloseGdriveModal) {
+    btnCloseGdriveModal.addEventListener('click', closeGdriveAccountModal);
+  }
+
+  if (modalGdriveAccount) {
+    modalGdriveAccount.addEventListener('click', (e) => {
+      if (e.target === modalGdriveAccount) closeGdriveAccountModal();
+    });
+  }
+
+  if (btnModalGdriveLoginDirect) {
+    btnModalGdriveLoginDirect.addEventListener('click', () => {
+      const clientId = (inputModalClientId && inputModalClientId.value.trim()) || (inputGdriveClientId && inputGdriveClientId.value.trim()) || gDriveClientId;
+      if (!clientId) {
+        showNotification('Vui lòng nhập Google OAuth Client ID của bạn', 'warning');
+        if (inputModalClientId) inputModalClientId.focus();
+        return;
       }
+      gDriveClientId = clientId;
+      localStorage.setItem('TAIMP4MP3_GDRIVE_CLIENT_ID', clientId);
+      requestGoogleDriveAuth(() => {
+        closeGdriveAccountModal();
+      });
+    });
+  }
+
+  if (btnModalGdriveSwitch) {
+    btnModalGdriveSwitch.addEventListener('click', () => {
+      logoutGoogleDrive();
+      requestGoogleDriveAuth(() => {
+        closeGdriveAccountModal();
+      });
+    });
+  }
+
+  if (btnModalGdriveLogout) {
+    btnModalGdriveLogout.addEventListener('click', () => {
+      logoutGoogleDrive();
+      closeGdriveAccountModal();
     });
   }
 
