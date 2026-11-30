@@ -1000,7 +1000,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch {
     gDriveUser = null;
   }
-  let gDriveClientId = localStorage.getItem('TAIMP4MP3_GDRIVE_CLIENT_ID') || '';
+  let gDriveClientId = '895470500244-jgkj4lp49cc81dp1k885uebn3khguchq.apps.googleusercontent.com';
   let googleTokenClient = null;
 
   function openGdriveAccountModal() {
@@ -1113,18 +1113,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Khởi tạo hoặc yêu cầu quyền truy cập Google Drive Token
   function requestGoogleDriveAuth(callback) {
-    const clientId = (inputModalClientId && inputModalClientId.value.trim()) || (inputGdriveClientId && inputGdriveClientId.value.trim()) || gDriveClientId;
-    if (!clientId) {
-      openGdriveAccountModal();
-      if (inputModalClientId) {
-        inputModalClientId.focus();
-        showNotification('Vui lòng nhập Google OAuth Client ID của bạn để đăng nhập', 'warning');
-      }
-      return;
-    }
-
-    gDriveClientId = clientId;
-    localStorage.setItem('TAIMP4MP3_GDRIVE_CLIENT_ID', clientId);
+    const clientId = gDriveClientId;
 
     if (typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2) {
       showNotification('Đang nạp thư viện Google Identity Services, vui lòng thử lại sau 2 giây...', 'info');
@@ -2001,14 +1990,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (btnModalGdriveLoginDirect) {
     btnModalGdriveLoginDirect.addEventListener('click', () => {
-      const clientId = (inputModalClientId && inputModalClientId.value.trim()) || (inputGdriveClientId && inputGdriveClientId.value.trim()) || gDriveClientId;
-      if (!clientId) {
-        showNotification('Vui lòng nhập Google OAuth Client ID của bạn', 'warning');
-        if (inputModalClientId) inputModalClientId.focus();
-        return;
-      }
-      gDriveClientId = clientId;
-      localStorage.setItem('TAIMP4MP3_GDRIVE_CLIENT_ID', clientId);
       requestGoogleDriveAuth(() => {
         closeGdriveAccountModal();
       });
