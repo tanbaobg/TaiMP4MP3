@@ -13,9 +13,11 @@ import yt_dlp
 try:
     from extractor import extract_info, extract_tiktok_direct, get_last_tiktok_error, MediaInfo, clean_title
     from trimmer import get_ffmpeg_path, parse_time, format_time_code, get_stream_headers, calculate_kept_intervals
+    from content_analyzer import analyze_video_content
 except ImportError:
     from .extractor import extract_info, extract_tiktok_direct, get_last_tiktok_error, MediaInfo, clean_title
     from .trimmer import get_ffmpeg_path, parse_time, format_time_code, get_stream_headers, calculate_kept_intervals
+    from .content_analyzer import analyze_video_content
 
 app = FastAPI(
     title="TaiMP4MP3 Serverless",
@@ -33,6 +35,14 @@ app.add_middleware(
 
 class AnalyzeRequest(BaseModel):
     url: str
+
+
+class ContentAnalyzeRequest(BaseModel):
+    url: str = ""
+    media_url: Optional[str] = None
+    audio_url: Optional[str] = None
+    duration_seconds: Optional[float] = None
+    gemini_api_key: Optional[str] = None
 
 def find_file(filename: str):
     base_dir = os.path.dirname(__file__)
@@ -86,8 +96,24 @@ def serve_manifest():
 def serve_sw():
     path = find_file("sw.js")
     if path and os.path.exists(path):
-        return FileResponse(path, media_type="application/javascript")
+        return FileResponse(
+            path,
+            media_type="application/javascript",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"},
+        )
     raise HTTPException(status_code=404)
+
+
+@app.get("/version.json")
+def serve_version_json():
+    path = find_file("version.json")
+    if path and os.path.exists(path):
+        return FileResponse(
+            path,
+            media_type="application/json",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"},
+        )
+    raise HTTPException(status_code=404, detail="version.json not found")
 
 @app.get("/assets/{file_path:path}")
 def serve_assets(file_path: str):
@@ -162,6 +188,23 @@ async def analyze_url(req: AnalyzeRequest, request: Request):
     except Exception as e:
         error_msg = str(e)
         raise HTTPException(status_code=400, detail=f"Lỗi: {error_msg}")
+
+
+@app.post("/analyze-content")
+@app.post("/api/analyze-content")
+async def analyze_content_endpoint(req: ContentAnalyzeRequest):
+    """Đọc nội dung thực tế bên trong video (phụ đề, giọng nói, khung hình) để đề xuất tên file & 5 cấp thư mục."""
+    try:
+        result = await analyze_video_content(
+            video_url=(req.url or "").strip(),
+            media_url=(req.media_url or "").strip() or None,
+            audio_url=(req.audio_url or "").strip() or None,
+            duration_seconds=req.duration_seconds,
+            gemini_api_key=req.gemini_api_key,
+        )
+        return result
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Lỗi phân tích nội dung video: {str(e)}")
 
 @app.get("/download")
 @app.get("/api/download")

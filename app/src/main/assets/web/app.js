@@ -582,6 +582,8 @@ document.addEventListener('DOMContentLoaded', () => {
       currentMediaData = data;
       renderResult(data);
       saveToHistory(data);
+      // Tự động đọc nội dung bên trong video ngầm ngay khi có dữ liệu
+      prefetchVideoContentAnalysis(data);
 
     } catch (err) {
       console.error('Fetch error:', err);
@@ -1315,21 +1317,221 @@ document.addEventListener('DOMContentLoaded', () => {
   let unaccentSuggestedTitle = '';
   let rawSanitizedTitle = '';
 
+  // --- Đọc & Phân Tích Nội Dung Thực Tế Bên Trong Video ---
+  const videoContentAnalysisCache = {}; // { [url]: { status: 'loading'|'done'|'error', promise, result } }
+  let userEditedFilenameInModal = false;
+  let userEditedPathInModal = false;
+
+  const contentAnalysisBox = document.getElementById('video-content-analysis-box');
+  const contentAnalysisSpinner = document.getElementById('content-analysis-spinner');
+  const contentAnalysisStatus = document.getElementById('content-analysis-status');
+  const contentAnalysisPreview = document.getElementById('content-analysis-preview');
+  const btnReanalyzeContent = document.getElementById('btn-reanalyze-content');
+  const inputGeminiApiKey = document.getElementById('input-gemini-api-key');
+
+  if (inputRenameFilename) {
+    inputRenameFilename.addEventListener('input', () => {
+      userEditedFilenameInModal = true;
+    });
+  }
+  if (inputGdrivePath) {
+    inputGdrivePath.addEventListener('input', () => {
+      userEditedPathInModal = true;
+    });
+  }
+
+  function getMediaSourcesForAnalysis(mediaData, options) {
+    const firstVideo = mediaData?.formats?.find((f) => f.type === 'video' && (f.direct_url || f.proxy_url));
+    const firstAudio = mediaData?.formats?.find((f) => f.type === 'audio' && (f.direct_url || f.proxy_url));
+    const mediaUrl =
+      (options && options.directUrl) ||
+      (firstVideo && (firstVideo.direct_url || firstVideo.proxy_url)) ||
+      (firstAudio && (firstAudio.direct_url || firstAudio.proxy_url)) ||
+      '';
+    const audioUrl =
+      (options && options.audioUrl) ||
+      (firstVideo && firstVideo.audio_url) ||
+      (firstAudio && (firstAudio.direct_url || firstAudio.proxy_url)) ||
+      '';
+    return {
+      url: mediaData?.url || '',
+      media_url: mediaUrl,
+      audio_url: audioUrl,
+      duration_seconds: mediaData?.duration_seconds || null,
+    };
+  }
+
+  function prefetchVideoContentAnalysis(mediaData, force = false, options = null) {
+    if (!mediaData || !mediaData.url) return null;
+    const key = mediaData.url;
+    if (!force && videoContentAnalysisCache[key]) {
+      return videoContentAnalysisCache[key].promise;
+    }
+
+    const sources = getMediaSourcesForAnalysis(mediaData, options);
+    const geminiKey = localStorage.getItem('TAIMP4MP3_GEMINI_API_KEY') || '';
+    const apiUrl = `${currentApiBase.replace(/\/$/, '')}/api/analyze-content`;
+
+    const promise = fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        url: sources.url,
+        media_url: sources.media_url,
+        audio_url: sources.audio_url,
+        duration_seconds: sources.duration_seconds,
+        gemini_api_key: geminiKey || null,
+      }),
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      })
+      .then((result) => {
+        videoContentAnalysisCache[key] = { status: 'done', promise, result };
+        return result;
+      })
+      .catch((err) => {
+        console.warn('[ContentAnalyze] Error:', err);
+        const failRes = {
+          success: false,
+          source: 'error',
+          source_label: 'Không thể đọc nội dung video lúc này',
+          transcript_preview: '',
+          suggested_filename: '',
+          hierarchy: null,
+        };
+        videoContentAnalysisCache[key] = { status: 'error', promise, result: failRes };
+        return failRes;
+      });
+
+    videoContentAnalysisCache[key] = { status: 'loading', promise, result: null };
+    return promise;
+  }
+
+  function renderContentAnalysisState(state, result) {
+    if (!contentAnalysisBox) return;
+    if (state === 'loading') {
+      contentAnalysisSpinner?.classList.remove('hidden');
+      btnReanalyzeContent?.classList.add('hidden');
+      contentAnalysisPreview?.classList.add('hidden');
+      if (contentAnalysisStatus) {
+        contentAnalysisStatus.textContent = 'Đang nghe giọng nói & đọc nội dung bên trong video...';
+        contentAnalysisStatus.className = 'text-[11px] font-bold text-indigo-300 truncate';
+      }
+      return;
+    }
+
+    contentAnalysisSpinner?.classList.add('hidden');
+    btnReanalyzeContent?.classList.remove('hidden');
+
+    if (result && result.success) {
+      const icon = result.source === 'gemini_multimodal' ? '🤖' : (result.source === 'subtitles' ? '📝' : '🎤');
+      if (contentAnalysisStatus) {
+        contentAnalysisStatus.textContent = `${icon} ${result.source_label || 'Đã phân tích nội dung video'}`;
+        contentAnalysisStatus.className = 'text-[11px] font-bold text-emerald-400 truncate';
+      }
+      if (contentAnalysisPreview && result.transcript_preview) {
+        contentAnalysisPreview.textContent = `"${result.transcript_preview}"`;
+        contentAnalysisPreview.classList.remove('hidden');
+      }
+    } else {
+      if (contentAnalysisStatus) {
+        contentAnalysisStatus.textContent = `ℹ️ ${(result && result.source_label) || 'Video không có lời thoại rõ ràng'}`;
+        contentAnalysisStatus.className = 'text-[11px] font-bold text-amber-300 truncate';
+      }
+      if (contentAnalysisPreview) {
+        contentAnalysisPreview.textContent = 'Mẹo: Thêm Gemini API Key trong Cài đặt để AI xem trực tiếp hình ảnh/chữ trên bảng trong video không lời.';
+        contentAnalysisPreview.classList.remove('hidden');
+      }
+    }
+  }
+
+  function applyContentAnalysisToModal(result) {
+    if (!result || !result.success) return;
+    if (result.suggested_filename) {
+      unaccentSuggestedTitle = result.suggested_filename;
+      if (!userEditedFilenameInModal && currentTitleModeIsUnaccent && inputRenameFilename) {
+        inputRenameFilename.value = result.suggested_filename;
+      }
+    }
+    if (result.hierarchy && result.hierarchy.fullPath) {
+      if (!userEditedPathInModal && inputGdrivePath) {
+        inputGdrivePath.value = result.hierarchy.fullPath;
+      }
+    }
+  }
+
+  if (btnReanalyzeContent) {
+    btnReanalyzeContent.addEventListener('click', () => {
+      if (!currentMediaData) return;
+      userEditedFilenameInModal = false;
+      userEditedPathInModal = false;
+      renderContentAnalysisState('loading');
+      const p = prefetchVideoContentAnalysis(currentMediaData, true, currentPendingDownload);
+      if (p) {
+        p.then((res) => {
+          renderContentAnalysisState('done', res);
+          applyContentAnalysisToModal(res);
+        });
+      }
+    });
+  }
+
   function openRenameDialog(options) {
     currentPendingDownload = options;
+    userEditedFilenameInModal = false;
+    userEditedPathInModal = false;
 
     rawSanitizedTitle = sanitizeFilename(options.rawTitle);
-    unaccentSuggestedTitle = generateNoSpaceNoAccentTitle(options.rawTitle);
+    unaccentSuggestedTitle = 'NoiDungVideo';
 
-    // Mặc định đề xuất tên không dấu không cách
+    // Mặc định chờ nội dung video (chỉ dùng fallback nếu video không có lời thoại)
     currentTitleModeIsUnaccent = true;
-    inputRenameFilename.value = unaccentSuggestedTitle;
-    if (labelToggleTitleMode) labelToggleTitleMode.textContent = 'Dùng tên gốc';
+    inputRenameFilename.value = '';
+    inputRenameFilename.placeholder = 'Đang đọc nội dung video...';
+    if (labelToggleTitleMode) labelToggleTitleMode.textContent = 'Dùng tiêu đề gốc';
 
-    // Đề xuất phân cấp thư mục {Lop n}\{ChuDe}\{VanDe}\ChuyenDe
-    const hier = generateSuggestedHierarchy(options.rawTitle);
     if (inputGdrivePath) {
-      inputGdrivePath.value = hier.fullPath;
+      inputGdrivePath.value = 'LopChung\\KienThuc\\TongQuan\\LyThuyet\\ChuyenDe1';
+    }
+
+    // Kích hoạt hoặc lấy kết quả phân tích nội dung thực tế bên trong video
+    if (currentMediaData && currentMediaData.url) {
+      const cached = videoContentAnalysisCache[currentMediaData.url];
+      if (cached && cached.status === 'done' && cached.result) {
+        renderContentAnalysisState('done', cached.result);
+        if (cached.result.success) {
+          applyContentAnalysisToModal(cached.result);
+        } else {
+          unaccentSuggestedTitle = generateNoSpaceNoAccentTitle(options.rawTitle);
+          inputRenameFilename.value = unaccentSuggestedTitle;
+          const hier = generateSuggestedHierarchy(options.rawTitle);
+          if (inputGdrivePath) inputGdrivePath.value = hier.fullPath;
+        }
+      } else {
+        renderContentAnalysisState('loading');
+        const p = prefetchVideoContentAnalysis(currentMediaData, false, options);
+        if (p) {
+          p.then((res) => {
+            if (!currentPendingDownload) return;
+            renderContentAnalysisState('done', res);
+            if (res && res.success) {
+              applyContentAnalysisToModal(res);
+            } else {
+              unaccentSuggestedTitle = generateNoSpaceNoAccentTitle(options.rawTitle);
+              if (!userEditedFilenameInModal) inputRenameFilename.value = unaccentSuggestedTitle;
+              const hier = generateSuggestedHierarchy(options.rawTitle);
+              if (!userEditedPathInModal && inputGdrivePath) inputGdrivePath.value = hier.fullPath;
+            }
+          });
+        }
+      }
+    } else {
+      unaccentSuggestedTitle = generateNoSpaceNoAccentTitle(options.rawTitle);
+      inputRenameFilename.value = unaccentSuggestedTitle;
+      const hier = generateSuggestedHierarchy(options.rawTitle);
+      if (inputGdrivePath) inputGdrivePath.value = hier.fullPath;
     }
 
     labelRenameExt.textContent = `.${options.ext}`;
@@ -1700,6 +1902,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- Settings Modal ---
   btnOpenSettings.addEventListener('click', () => {
     inputApiUrl.value = currentApiBase;
+    if (inputGeminiApiKey) {
+      inputGeminiApiKey.value = localStorage.getItem('TAIMP4MP3_GEMINI_API_KEY') || '';
+    }
     modalSettings.classList.remove('hidden');
   });
 
@@ -1712,9 +1917,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (val) {
       currentApiBase = val;
       localStorage.setItem('TAIMP4MP3_API', val);
-      showNotification('Đã lưu cấu hình API');
-      modalSettings.classList.add('hidden');
     }
+    if (inputGeminiApiKey) {
+      const gKey = inputGeminiApiKey.value.trim();
+      if (gKey) {
+        localStorage.setItem('TAIMP4MP3_GEMINI_API_KEY', gKey);
+      } else {
+        localStorage.removeItem('TAIMP4MP3_GEMINI_API_KEY');
+      }
+    }
+    showNotification('Đã lưu cấu hình thành công!');
+    modalSettings.classList.add('hidden');
   });
 
   btnTestApi.addEventListener('click', async () => {
@@ -2031,15 +2244,21 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==================== AUTO-UPDATE SYSTEM ====================
-  const APP_CURRENT_VERSION = '4.0.0';
-  const APP_CURRENT_VERSION_CODE = 4;
+  const APP_CURRENT_VERSION = '4.1.0';
+  const APP_CURRENT_VERSION_CODE = 5;
+  let swRegistrationRef = null;
+
+  const appVersionBadge = document.getElementById('app-version-badge');
+  if (appVersionBadge) {
+    appVersionBadge.textContent = 'v' + APP_CURRENT_VERSION;
+  }
 
   function showUpdateBanner(newVersion, releaseNotes) {
     const banner = document.getElementById('update-banner');
     if (!banner) return;
     const noteEl = document.getElementById('update-notes');
     const verEl = document.getElementById('update-version');
-    if (verEl) verEl.textContent = newVersion;
+    if (verEl) verEl.textContent = 'v' + newVersion;
     if (noteEl) noteEl.textContent = releaseNotes || '';
     banner.classList.remove('hidden');
     banner.classList.add('flex');
@@ -2054,24 +2273,52 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Check version.json for new version
-  async function checkForUpdate() {
+  async function checkForUpdate(isManual = false) {
     try {
-      const resp = await fetch('/version.json?t=' + Date.now());
-      if (!resp.ok) return;
+      const resp = await fetch('/version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!resp.ok) {
+        if (isManual) showNotification('Không thể kiểm tra phiên bản từ máy chủ');
+        return null;
+      }
       const data = await resp.json();
-      const savedVersion = localStorage.getItem('TAIMP4MP3_APP_VERSION') || APP_CURRENT_VERSION;
-      if (data.version && data.version !== savedVersion) {
-        console.log('[AutoUpdate] New version available:', data.version, '(current:', savedVersion + ')');
+      const remoteCode = parseInt(data.versionCode || '0', 10);
+      const isNewer =
+        (remoteCode > APP_CURRENT_VERSION_CODE) ||
+        (data.version && data.version !== APP_CURRENT_VERSION && remoteCode >= APP_CURRENT_VERSION_CODE);
+
+      if (isNewer) {
+        console.log('[AutoUpdate] New version available:', data.version, '(current:', APP_CURRENT_VERSION + ')');
         showUpdateBanner(data.version, data.releaseNotes);
+        // Kích hoạt Service Worker kiểm tra & tải bản mới ngay
+        if (swRegistrationRef) {
+          swRegistrationRef.update().catch(() => {});
+          if (swRegistrationRef.waiting) {
+            swRegistrationRef.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        }
+        if (isManual) {
+          showNotification(`Đã phát hiện phiên bản mới v${data.version}!`);
+        }
         return data;
       } else {
-        console.log('[AutoUpdate] App is up to date:', savedVersion);
+        console.log('[AutoUpdate] App is up to date:', APP_CURRENT_VERSION);
         localStorage.setItem('TAIMP4MP3_APP_VERSION', APP_CURRENT_VERSION);
+        if (isManual) {
+          showNotification(`Bạn đang dùng phiên bản mới nhất (v${APP_CURRENT_VERSION})`);
+        }
       }
     } catch (e) {
       console.warn('[AutoUpdate] Version check failed:', e);
+      if (isManual) showNotification('Lỗi khi kiểm tra cập nhật');
     }
     return null;
+  }
+
+  const btnCheckUpdateManual = document.getElementById('btn-check-update-manual');
+  if (btnCheckUpdateManual) {
+    btnCheckUpdateManual.addEventListener('click', () => {
+      checkForUpdate(true);
+    });
   }
 
   // Android APK update check
@@ -2090,7 +2337,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // Service Worker registration with auto-update
   if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('/sw.js').then((registration) => {
+      swRegistrationRef = registration;
       console.log('[SW] Registered successfully');
+
+      // Kiểm tra cập nhật SW ngay khi khởi động
+      registration.update().catch(() => {});
+
+      if (registration.waiting) {
+        registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
 
       // Listen for new service worker
       registration.addEventListener('updatefound', () => {
@@ -2104,21 +2359,27 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       });
 
-      // Check for SW updates periodically (every 30 min)
-      setInterval(() => { registration.update(); }, 30 * 60 * 1000);
+      // Check for SW updates periodically (every 15 min)
+      setInterval(() => {
+        registration.update().catch(() => {});
+        checkForUpdate(false);
+      }, 15 * 60 * 1000);
     }).catch((err) => {
       console.warn('[SW] Registration failed:', err);
     });
 
     // Reload page when new SW takes control
+    let isRefreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (isRefreshing) return;
+      isRefreshing = true;
       console.log('[SW] New controller active, reloading...');
       window.location.reload();
     });
   }
 
   // Run update check on startup
-  checkForUpdate().then((versionData) => {
+  checkForUpdate(false).then((versionData) => {
     if (versionData) {
       checkAndroidAppUpdate(versionData);
     }
@@ -2127,9 +2388,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // Update banner button handlers
   const btnUpdateNow = document.getElementById('btn-update-now');
   if (btnUpdateNow) {
-    btnUpdateNow.addEventListener('click', () => {
-      localStorage.setItem('TAIMP4MP3_APP_VERSION', document.getElementById('update-version')?.textContent || APP_CURRENT_VERSION);
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+    btnUpdateNow.addEventListener('click', async () => {
+      localStorage.setItem('TAIMP4MP3_APP_VERSION', (document.getElementById('update-version')?.textContent || APP_CURRENT_VERSION).replace(/^v/, ''));
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if (swRegistrationRef && swRegistrationRef.waiting) {
+        swRegistrationRef.waiting.postMessage({ type: 'SKIP_WAITING' });
+      } else if (navigator.serviceWorker && navigator.serviceWorker.controller) {
         navigator.serviceWorker.controller.postMessage({ type: 'SKIP_WAITING' });
       }
       window.location.reload();

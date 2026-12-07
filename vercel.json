@@ -23,6 +23,7 @@
   ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index.py" },
+    { "source": "/version.json", "destination": "/api/index.py" },
     { "source": "/assets/(.*)", "destination": "/public/assets/$1" },
     { "source": "/manifest.json", "destination": "/public/manifest.json" },
     { "source": "/sw.js", "destination": "/public/sw.js" },

@@ -668,7 +668,7 @@
 
       <!-- API Configuration -->
       <div class="pt-2 border-t border-slate-800/80 space-y-2.5">
-        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Cấu hình máy chủ API:</label>
+        <label class="block text-[11px] font-bold text-slate-400 uppercase tracking-wider">Cấu hình máy chủ API & AI đọc nội dung:</label>
         <div>
           <input 
             type="text" 
@@ -679,6 +679,21 @@
           <p class="text-[10px] text-slate-400 mt-1">
             Mặc định ứng dụng tự động kết nối với API Serverless của Vercel.
           </p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="input-gemini-api-key" class="text-[11px] font-semibold text-slate-300">
+              Gemini API Key <span class="text-slate-500 font-normal">(Tùy chọn - giúp AI xem hình & đọc chữ trên bảng/slide)</span>:
+            </label>
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-[10px] text-blue-400 hover:underline">Lấy key miễn phí</a>
+          </div>
+          <input 
+            type="password" 
+            id="input-gemini-api-key" 
+            placeholder="Để trống: app vẫn tự động nghe giọng nói & đọc phụ đề miễn phí"
+            class="w-full px-3 py-2 bg-slate-900 text-xs text-white rounded-lg border border-slate-700 focus:outline-none focus:border-purple-500 font-mono"
+          >
         </div>
 
         <div class="flex items-center justify-between pt-1">
@@ -960,6 +975,20 @@
         </div>
       </div>
 
+      <!-- Video Content Analysis Status Card -->
+      <div id="video-content-analysis-box" class="p-3 rounded-xl bg-indigo-950/40 border border-indigo-500/30 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="content-analysis-spinner" class="w-3.5 h-3.5 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin shrink-0"></span>
+            <span id="content-analysis-status" class="text-[11px] font-bold text-indigo-300 truncate">Đang đọc nội dung bên trong video...</span>
+          </div>
+          <button type="button" id="btn-reanalyze-content" class="hidden px-2 py-0.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-[10px] font-semibold border border-indigo-500/30 shrink-0 transition-colors">
+            Đọc lại
+          </button>
+        </div>
+        <p id="content-analysis-preview" class="hidden text-[11px] text-slate-300 leading-relaxed line-clamp-2 italic bg-slate-950/50 p-2 rounded-lg border border-slate-800/80"></p>
+      </div>
+
       <!-- Filename Input -->
       <div class="space-y-1.5">
         <div class="flex items-center justify-between">
@@ -1139,8 +1168,14 @@
   <!-- Footer -->
   <footer class="mt-16 border-t border-slate-900 py-6 text-center text-xs text-slate-400">
     <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-      <p>© 2026 TaiMP4MP3 • Mã nguồn mở trên GitHub.</p>
+      <div class="flex items-center gap-2">
+        <p>© 2026 TaiMP4MP3 • Mã nguồn mở trên GitHub.</p>
+        <span id="app-version-badge" class="px-2 py-0.5 rounded-full bg-slate-800 text-blue-400 font-mono text-[10px] border border-slate-700">v4.1.0</span>
+      </div>
       <div class="flex items-center gap-4">
+        <button id="btn-check-update-manual" type="button" class="hover:text-emerald-400 transition-colors flex items-center gap-1">
+          <span>Kiểm tra cập nhật</span>
+        </button>
         <a href="https://github.com/tanbaobg/TaiMP4MP3" target="_blank" class="hover:text-blue-400 transition-colors">GitHub Repository</a>
         <a href="https://github.com/tanbaobg/TaiMP4MP3/blob/main/LICENSE" target="_blank" class="hover:text-blue-400 transition-colors">MIT License</a>
       </div>
@@ -1161,6 +1196,6 @@
   </div>
 
   <!-- App Logic -->
-  <script src="/app.js?v=4.0"></script>
+  <script src="/app.js?v=4.1"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 {
-  "version": "4.0.0",
-  "versionCode": 4,
-  "updatedAt": "2026-11-29T15:55:00Z",
+  "version": "4.1.0",
+  "versionCode": 5,
+  "updatedAt": "2026-12-07T10:50:00Z",
   "appName": "TaiMP4MP3",
   "apkUrl": "https://taimp4mp3.vercel.app/taimp4mp3-latest.apk",
-  "releaseNotes": "Tự động cập nhật phần mềm khi khởi động, đăng nhập Google Drive và phân cấp 5 cấp Lớp\\Môn\\Chủ đề\\Vấn đề\\Chuyên đề."
+  "releaseNotes": "Đọc nội dung thực tế bên trong video (giọng nói, phụ đề, khung hình) để đề xuất tên file & 5 cấp thư mục, đồng thời sửa tự động phát hiện & cập nhật phiên bản mới."
 }
