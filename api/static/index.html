@@ -17,8 +17,8 @@
 
   <!-- PWA Manifest & App Icons -->
   <link rel="manifest" href="/manifest.json">
-  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=4.2">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=4.2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="TaiMP4MP3">
@@ -127,9 +127,7 @@
       <!-- Collapsible Brand Logo & Title (Shows for 15s, then collapses) -->
       <div id="header-brand-group" class="flex items-center gap-2.5 transition-all duration-700 ease-out">
         <a href="/" class="flex items-center gap-2.5 group">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-pink-500 flex items-center justify-center shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform">
-            <i data-lucide="download" class="w-5 h-5 text-white"></i>
-          </div>
+          <img src="/assets/icon-192.png?v=4.2" alt="TaiMP4MP3" class="w-10 h-10 rounded-xl shadow-lg shadow-blue-500/25 group-hover:scale-105 transition-transform object-cover border border-blue-400/30">
           <div>
             <span class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-blue-400 via-indigo-300 to-pink-400 bg-clip-text text-transparent">
               TaiMP4MP3
@@ -1170,7 +1168,7 @@
     <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
       <div class="flex items-center gap-2">
         <p>© 2026 TaiMP4MP3 • Mã nguồn mở trên GitHub.</p>
-        <span id="app-version-badge" class="px-2 py-0.5 rounded-full bg-slate-800 text-blue-400 font-mono text-[10px] border border-slate-700">v4.1.0</span>
+        <span id="app-version-badge" class="px-2 py-0.5 rounded-full bg-slate-800 text-blue-400 font-mono text-[10px] border border-slate-700">v4.2.0</span>
       </div>
       <div class="flex items-center gap-4">
         <button id="btn-check-update-manual" type="button" class="hover:text-emerald-400 transition-colors flex items-center gap-1">
@@ -1196,6 +1194,6 @@
   </div>
 
   <!-- App Logic -->
-  <script src="/app.js?v=4.1"></script>
+  <script src="/app.js?v=4.2"></script>
 </body>
 </html>

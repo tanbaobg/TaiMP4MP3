@@ -2244,8 +2244,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ==================== AUTO-UPDATE SYSTEM ====================
-  const APP_CURRENT_VERSION = '4.1.0';
-  const APP_CURRENT_VERSION_CODE = 5;
+  const APP_CURRENT_VERSION = '4.2.0';
+  const APP_CURRENT_VERSION_CODE = 6;
   let swRegistrationRef = null;
 
   const appVersionBadge = document.getElementById('app-version-badge');

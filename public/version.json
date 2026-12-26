@@ -1,8 +1,8 @@
 {
-  "version": "4.1.0",
-  "versionCode": 5,
-  "updatedAt": "2026-12-07T10:50:00Z",
+  "version": "4.2.0",
+  "versionCode": 6,
+  "updatedAt": "2026-12-26T12:38:00Z",
   "appName": "TaiMP4MP3",
   "apkUrl": "https://taimp4mp3.vercel.app/taimp4mp3-latest.apk",
-  "releaseNotes": "Đọc nội dung thực tế bên trong video (giọng nói, phụ đề, khung hình) để đề xuất tên file & 5 cấp thư mục, đồng thời sửa tự động phát hiện & cập nhật phiên bản mới."
+  "releaseNotes": "Cập nhật biểu tượng (icon) ứng dụng 3D mới cho cả Web/PWA và Android APK."
 }
